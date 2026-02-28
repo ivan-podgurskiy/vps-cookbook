@@ -1,0 +1,23 @@
+{
+	email {$ACME_EMAIL:admin@{$DOMAIN}}
+}
+
+{$DOMAIN} {
+	handle /api/* {
+		reverse_proxy api:{$API_PORT:3000}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		X-XSS-Protection "1; mode=block"
+		-Server
+	}
+
+	encode gzip zstd
+}
