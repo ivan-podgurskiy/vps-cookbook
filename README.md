@@ -1,24 +1,87 @@
 # VPS Cookbook
 
-Self-hosted AI infrastructure cookbook for deploying services on a VPS.
+Self-hosted AI infrastructure cookbook for deploying services on a VPS with Docker Compose.
 
 ## Quick Start
 
 ```bash
+# 1. Setup server
+sudo bash scripts/setup-server.sh
+
+# 2. Configure environment
 cp .env.example .env
-# Edit .env with your values
+chmod 600 .env
+nano .env
+
+# 3. Validate configuration
+bash scripts/check-env.sh
+
+# 4. Deploy
 docker compose up -d
+```
+
+## Architecture
+
+```
+Internet
+  │
+  ▼
+Caddy (reverse proxy + TLS)
+  │
+  ├── Frontend
+  ├── API
+  │     └── Internal network
+  │           ├── PostgreSQL + pgvector
+  │           ├── Redis
+  │           ├── Worker
+  │           └── Scheduler
+  └── Watchtower
 ```
 
 ## Stack
 
-- **Caddy** — reverse proxy, automatic HTTPS
-- **PostgreSQL + pgvector** — database with vector search
-- **Redis** — cache and job queue
-- **Watchtower** — automatic container updates
+| Service      | Image                          | Purpose                    |
+|-------------|--------------------------------|----------------------------|
+| Caddy       | `caddy:2-alpine`               | Reverse proxy, auto HTTPS  |
+| PostgreSQL  | `pgvector/pgvector:pg16`       | Database + vector search   |
+| Redis       | `redis:7-alpine`               | Cache + job queue          |
+| Watchtower  | `containrrr/watchtower`        | Auto container updates     |
 
-## Requirements
+## Services
 
-- Docker & Docker Compose
-- VPS with 2+ GB RAM
-- Domain name with DNS pointed to VPS
+- **API** — HTTP API server
+- **Worker** — AI agents, RAG pipelines, background jobs
+- **Scheduler** — Cron and periodic tasks
+- **Frontend** — Web UI
+
+## Security
+
+- UFW firewall (ports 22, 80, 443 only)
+- fail2ban for SSH brute-force protection
+- SSH key-only authentication
+- Internal Docker network for databases
+- Security headers via Caddy
+
+## Scripts
+
+| Script               | Purpose                          |
+|---------------------|----------------------------------|
+| `scripts/setup-server.sh` | First-time server setup    |
+| `scripts/deploy.sh`       | Deploy/update services     |
+| `scripts/check-env.sh`    | Validate .env configuration|
+| `scripts/backup.sh`       | PostgreSQL backup          |
+| `security/ufw-setup.sh`   | Configure firewall         |
+| `security/harden-ssh.sh`  | Harden SSH configuration   |
+
+## Docs
+
+- [Secrets Management](docs/secrets.md)
+- [Deployment Guide](docs/deployment.md)
+
+## Design Principles
+
+> simplicity > complexity
+
+- Single `docker compose up -d` to run everything
+- No Kubernetes, no managed platforms
+- One developer can manage the entire stack
