@@ -3,8 +3,8 @@
 # Usage: bash check-vps.sh [VPS_HOST] [VPS_USER] [SSH_KEY]
 
 HOST="${1:-your-vps-host}"
-USER="${2:-deploy}"
-KEY="${3:-~/.ssh/id_deploy}"
+USER="${2:-root}"
+KEY="${3:-~/.ssh/id_ed25519}"
 
 PASS=0
 FAIL=0
@@ -46,40 +46,30 @@ check "Docker daemon running" "$result"
 
 # Firewall
 echo "[Firewall]"
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "ufw status" 2>/dev/null | grep "Status: active")
+result=$(run "ufw status" | grep "Status: active")
 check "UFW active" "$result"
 
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "ufw status" 2>/dev/null | grep "22/tcp")
+result=$(run "ufw status" | grep "22/tcp")
 check "Port 22 open" "$result"
 
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "ufw status" 2>/dev/null | grep "80/tcp")
+result=$(run "ufw status" | grep "80/tcp")
 check "Port 80 open" "$result"
 
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "ufw status" 2>/dev/null | grep "443/tcp")
+result=$(run "ufw status" | grep "443/tcp")
 check "Port 443 open" "$result"
 
 # fail2ban
 echo "[fail2ban]"
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "systemctl is-active fail2ban" 2>/dev/null | grep "active")
+result=$(run "systemctl is-active fail2ban" | grep "active")
 check "fail2ban active" "$result"
 
 # SSH hardening
 echo "[SSH Hardening]"
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "grep '^PermitRootLogin prohibit-password' /etc/ssh/sshd_config" 2>/dev/null)
+result=$(run "grep '^PermitRootLogin prohibit-password' /etc/ssh/sshd_config")
 check "Root login key-only" "$result"
 
-result=$(ssh -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "root@$HOST" "grep '^PermitEmptyPasswords no' /etc/ssh/sshd_config" 2>/dev/null)
+result=$(run "grep '^PermitEmptyPasswords no' /etc/ssh/sshd_config")
 check "Empty passwords disabled" "$result"
-
-# Deploy user
-echo "[Deploy User]"
-result=$(run "id deploy 2>/dev/null" | grep "docker")
-check "Deploy user in docker group" "$result"
-
-# GHCR
-echo "[GHCR]"
-result=$(run "cat ~/.docker/config.json 2>/dev/null" | grep "ghcr.io")
-check "GHCR auth configured" "$result"
 
 # Disk
 echo "[Disk]"
@@ -99,16 +89,36 @@ check "Network 'web' exists" "$result"
 
 # Containers
 echo "[Containers]"
-result=$(run "cd /opt/caddy && docker compose ps --format '{{.State}}' 2>/dev/null" | grep "running")
+result=$(run "docker ps --format '{{.Names}}'" | grep "caddy")
 check "Caddy running" "$result"
 
-result=$(run "cd /opt/website && docker compose ps --format '{{.State}}' 2>/dev/null" | grep "running")
+result=$(run "docker ps --format '{{.Names}}'" | grep "website")
 check "Website running" "$result"
 
-# HTTP
+result=$(run "docker ps --format '{{.Names}}'" | grep "n8n")
+check "n8n running" "$result"
+
+# HTTP endpoints
 echo "[HTTP]"
-result=$(run "curl -s -o /dev/null -w '%{http_code}' http://localhost 2>/dev/null" | grep -E "^(200|301|302)$")
+result=$(run "curl -s -o /dev/null -w '%{http_code}' http://localhost" | grep -E "^(200|301|302)$")
 check "HTTP responds on localhost" "$result"
+
+result=$(run "curl -s -o /dev/null -w '%{http_code}' https://example.com" | grep -E "^(200|301|302)$")
+check "example.com reachable" "$result"
+
+result=$(run "curl -s -o /dev/null -w '%{http_code}' https://n8n.example.com" | grep -E "^(200|301|302)$")
+check "n8n.example.com reachable" "$result"
+
+# Caddyfile sanity
+echo "[Caddy Config]"
+result=$(run "docker exec \$(docker ps -qf name=caddy) caddy validate --config /etc/caddy/Caddyfile 2>&1" | grep -v "^$")
+if echo "$result" | grep -qi "valid\|Valid"; then
+  echo "  ✓ Caddyfile valid"
+  ((PASS++))
+else
+  echo "  ✗ Caddyfile invalid or caddy not running"
+  ((FAIL++))
+fi
 
 echo ""
 echo "=== Results: $PASS passed, $FAIL failed ==="
