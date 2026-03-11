@@ -46,6 +46,7 @@ Caddy (reverse proxy + TLS)
 | PostgreSQL  | `pgvector/pgvector:pg16`       | Database + vector search   |
 | Redis       | `redis:7-alpine`               | Cache + job queue          |
 | Watchtower  | `containrrr/watchtower`        | Auto container updates     |
+| n8n         | `n8nio/n8n:latest`             | Workflow automation        |
 
 ## Services
 
@@ -53,6 +54,21 @@ Caddy (reverse proxy + TLS)
 - **Worker** — AI agents, RAG pipelines, background jobs
 - **Scheduler** — Cron and periodic tasks
 - **Frontend** — Web UI
+- **n8n** — Workflow automation at `n8n.example.com`
+
+### Adding n8n
+
+1. Add DNS A-record: `n8n.example.com → <VPS IP>` in your DNS provider
+2. Start n8n:
+   ```bash
+   cd services/n8n
+   docker compose up -d
+   ```
+3. Reload Caddy:
+   ```bash
+   cd services/caddy
+   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+   ```
 
 ## Security
 

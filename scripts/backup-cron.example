@@ -1,2 +1,0 @@
-# PostgreSQL backup — every Sunday at 03:00
-0 3 * * 0 cd /opt/vps-cookbook && bash scripts/backup.sh >> /var/log/vps-backup.log 2>&1
