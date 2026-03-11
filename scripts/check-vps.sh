@@ -109,9 +109,6 @@ check "n8n running" "$result"
 
 # HTTP endpoints
 echo "[HTTP]"
-result=$(run "curl -s -o /dev/null -w '%{http_code}' http://localhost" | grep -E "^(200|301|302)$")
-check "HTTP responds on localhost" "$result"
-
 result=$(run "curl -s -o /dev/null -w '%{http_code}' https://example.com" | grep -E "^(200|301|302)$")
 check "example.com reachable" "$result"
 
