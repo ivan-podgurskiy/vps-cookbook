@@ -31,6 +31,15 @@ echo ""
 # SSH connection
 echo "[SSH]"
 result=$(run "echo ok")
+if [ -z "$result" ]; then
+  echo "  ✗ SSH connection failed"
+  echo ""
+  echo "  Tip: if your key has a passphrase, run first:"
+  echo "    ssh-add $KEY"
+  echo ""
+  echo "=== Results: 0 passed, 20 failed (SSH unreachable) ==="
+  exit 1
+fi
 check "SSH connection" "$result"
 
 # Docker
