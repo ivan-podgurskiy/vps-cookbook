@@ -1,33 +1,69 @@
-name: Deploy
+name: Deploy (manual)
+
+# This workflow is a TEMPLATE shipped with the cookbook.
+#
+# It does not run automatically — fork the repo, configure the secrets below,
+# and trigger it from the Actions tab ("Run workflow") when you want to deploy.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   - VPS_HOST     IP or DNS name of the target VPS
+#   - VPS_USER     SSH user with access to /opt/vps-cookbook
+#   - VPS_SSH_KEY  Private SSH key (full PEM) matching an authorized_keys entry
+#
+# Optional:
+#   - DEPLOY_PATH  Override the default deploy path (defaults to /opt/vps-cookbook)
 
 on:
-  push:
-    branches: [main]
-
-env:
-  REGISTRY: ghcr.io
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service directory under services/ to deploy (leave blank to deploy all)'
+        required: false
+        default: ''
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Verify required secrets are configured
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          missing=()
+          [ -z "$VPS_HOST" ]    && missing+=("VPS_HOST")
+          [ -z "$VPS_USER" ]    && missing+=("VPS_USER")
+          [ -z "$VPS_SSH_KEY" ] && missing+=("VPS_SSH_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing required secrets: ${missing[*]}"
+            echo "Configure them in Settings → Secrets and variables → Actions, then re-run."
+            exit 1
+          fi
+          echo "All required secrets are set."
 
-      - name: Login to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Deploy to VPS
+      - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: SERVICE,DEPLOY_PATH
           script: |
-            cd /opt/vps-cookbook
-            docker compose pull
-            docker compose up -d --remove-orphans
+            set -euo pipefail
+            DEPLOY_PATH="${DEPLOY_PATH:-/opt/vps-cookbook}"
+            cd "$DEPLOY_PATH"
+            git pull --ff-only
+            if [ -n "${SERVICE:-}" ]; then
+              cd "services/${SERVICE}"
+              docker compose pull
+              docker compose up -d --remove-orphans
+            else
+              for dir in services/*/; do
+                ( cd "$dir" && docker compose pull && docker compose up -d --remove-orphans )
+              done
+            fi
             docker image prune -f
+        env:
+          SERVICE: ${{ inputs.service }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}

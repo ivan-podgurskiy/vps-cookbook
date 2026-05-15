@@ -2,6 +2,22 @@
 
 Self-hosted AI infrastructure cookbook for deploying services on a VPS with Docker Compose.
 
+## How to use this cookbook
+
+This repo is a **template**, not a hosted service. There is no shared deployment — you fork or clone it, point it at your own VPS, and run it.
+
+Recommended flow:
+
+1. **Fork or clone** this repo to your own GitHub account / machine.
+2. **Provision a VPS** (Hetzner, DO, Linode, etc.), point a domain at it, and SSH in as a sudo user.
+3. **Bootstrap the server** with `scripts/setup-server.sh` (Docker, UFW, fail2ban, SSH hardening).
+4. **Clone your fork** onto the VPS at `/opt/vps-cookbook` (or any path — set `DEPLOY_PATH` accordingly).
+5. **Copy and edit** `.env.example` → `.env`, then `chmod 600 .env`.
+6. **Pick the services you need** from `services/*` and run `docker compose up -d` in each one. The cookbook is intentionally per-service so you can adopt only the pieces you want.
+7. *(Optional)* Configure the `Deploy (manual)` GitHub Action in your fork to redeploy from the Actions tab — see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) for the required secrets.
+
+The upstream cookbook repo itself never deploys anywhere — its CI is opt-in and runs only on manual trigger, so a fresh fork without secrets won't see red builds.
+
 ## Quick Start
 
 ```bash
@@ -89,10 +105,15 @@ Caddy (reverse proxy + TLS)
 | `security/ufw-setup.sh`   | Configure firewall         |
 | `security/harden-ssh.sh`  | Harden SSH configuration   |
 
-## Docs
+## CI
 
-- [Secrets Management](docs/secrets.md)
-- [Deployment Guide](docs/deployment.md)
+The repo ships a single GitHub Actions workflow: [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
+- **Trigger:** manual only (`workflow_dispatch`). Nothing runs automatically on push.
+- **What it does:** SSHes into your VPS, `git pull`s the fork, and runs `docker compose pull && up -d` in each `services/*/` directory (or in a single service when you pass the `service` input).
+- **Required secrets in your fork:** `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`. Optional: `DEPLOY_PATH` (defaults to `/opt/vps-cookbook`).
+
+If the secrets aren't configured the workflow fails fast with a clear "Missing required secrets" error instead of the cryptic `drone-ssh: missing server host` you'd otherwise get.
 
 ## Design Principles
 
