@@ -5,6 +5,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:-example.com}
+      - N8N_DOMAIN=${N8N_DOMAIN:-n8n.example.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data

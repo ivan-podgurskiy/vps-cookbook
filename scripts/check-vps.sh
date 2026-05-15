@@ -1,10 +1,21 @@
 #!/bin/bash
 # VPS health check script
 # Usage: bash check-vps.sh [VPS_HOST] [VPS_USER] [SSH_KEY]
+#
+# Or set via env: VPS_HOST=1.2.3.4 VPS_USER=root VPS_SSH_KEY=~/.ssh/id_ed25519 \
+#                 DOMAIN=example.com N8N_DOMAIN=n8n.example.com bash check-vps.sh
 
-HOST="${1:-your-vps-host}"
-USER="${2:-root}"
-KEY="${3:-~/.ssh/id_ed25519}"
+HOST="${1:-${VPS_HOST:-your-vps-host}}"
+USER="${2:-${VPS_USER:-root}}"
+KEY="${3:-${VPS_SSH_KEY:-~/.ssh/id_ed25519}}"
+DOMAIN="${DOMAIN:-example.com}"
+N8N_DOMAIN="${N8N_DOMAIN:-n8n.${DOMAIN}}"
+
+if [ "$HOST" = "your-vps-host" ]; then
+  echo "Set VPS_HOST or pass it as the first argument."
+  echo "Usage: bash check-vps.sh <host> [user] [ssh-key]"
+  exit 1
+fi
 
 PASS=0
 FAIL=0
@@ -109,11 +120,11 @@ check "n8n running" "$result"
 
 # HTTP endpoints
 echo "[HTTP]"
-result=$(run "curl -s -o /dev/null -w '%{http_code}' https://example.com" | grep -E "^(200|301|302)$")
-check "example.com reachable" "$result"
+result=$(run "curl -s -o /dev/null -w '%{http_code}' https://${DOMAIN}" | grep -E "^(200|301|302)$")
+check "${DOMAIN} reachable" "$result"
 
-result=$(run "curl -s -o /dev/null -w '%{http_code}' https://n8n.example.com" | grep -E "^(200|301|302)$")
-check "n8n.example.com reachable" "$result"
+result=$(run "curl -s -o /dev/null -w '%{http_code}' https://${N8N_DOMAIN}" | grep -E "^(200|301|302)$")
+check "${N8N_DOMAIN} reachable" "$result"
 
 # Caddyfile sanity
 echo "[Caddy Config]"

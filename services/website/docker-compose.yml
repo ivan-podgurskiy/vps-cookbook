@@ -1,6 +1,6 @@
 services:
   website:
-    image: ghcr.io/your-github-username/website:latest
+    image: ghcr.io/${GHCR_OWNER:-your-github-username}/website:latest
     restart: always
     env_file: .env
     networks:

@@ -1,4 +1,4 @@
-example.com, www.example.com {
+{$DOMAIN}, www.{$DOMAIN} {
 	reverse_proxy website:3000
 	encode gzip zstd
 	header {
@@ -9,7 +9,7 @@ example.com, www.example.com {
 	}
 }
 
-n8n.example.com {
+{$N8N_DOMAIN} {
 	reverse_proxy n8n:5678
 	encode gzip zstd
 	header {

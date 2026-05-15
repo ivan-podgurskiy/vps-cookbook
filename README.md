@@ -70,11 +70,11 @@ Caddy (reverse proxy + TLS)
 - **Worker** — AI agents, RAG pipelines, background jobs
 - **Scheduler** — Cron and periodic tasks
 - **Frontend** — Web UI
-- **n8n** — Workflow automation at `n8n.example.com`
+- **n8n** — Workflow automation at `n8n.<your-domain>` (set `N8N_DOMAIN` in `.env`)
 
 ### Adding n8n
 
-1. Add DNS A-record: `n8n.example.com → <VPS IP>` in your DNS provider
+1. Add a DNS A-record: `n8n.<your-domain> → <VPS IP>` with your DNS provider
 2. Start n8n:
    ```bash
    cd services/n8n
